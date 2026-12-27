@@ -169,6 +169,35 @@ object AccountCapeStore {
             }
     }
 
+    /** Salva um PNG como capa do usuário e devolve o id */
+    suspend fun importCustomCape(bytes: ByteArray, alias: String): String =
+        withContext(Dispatchers.IO) {
+            val validated = validateCapePng(bytes)
+            synchronized(storageLock) {
+                val hash = storage.writeTextureIfMissing(bytes)
+                val id = "custom:$hash"
+                val old = storage.readCustomSnapshot().capes.filter { it.id != id }
+                val entry = OnlineCapeEntry(
+                    id = id,
+                    alias = alias,
+                    url = "",
+                    hash = hash,
+                    active = false,
+                    hd = validated.width > 64
+                )
+                storage.writeCustomSnapshot(OnlineCapeSnapshot(capes = old + entry))
+                invalidateIndexLocked()
+                refreshStateLocked()
+                id
+            }
+        }
+
+    fun listCustomCapes(): List<OnlineCapeEntry> = synchronized(storageLock) {
+        storage.readCustomSnapshot().capes.filter { storage.hasTexture(it.hash) }
+    }
+
+    fun textureFileOf(entry: OnlineCapeEntry): File = storage.textureFile(entry.hash)
+
     /** 将披风绑定到离线账号 */
     suspend fun applyOffline(account: Account, id: String): WardrobeApplyResult =
         withContext(Dispatchers.IO) {
@@ -401,7 +430,7 @@ object AccountCapeStore {
     private fun orphanCapeIdsLocked(): Set<String> {
         val owned = (snapshotIndexLocked().values + authSnapshotIndexLocked().values)
             .flatMap { snapshot -> snapshot.capes.map { it.id } }
-            .toSet()
+            .toSet() + storage.readCustomSnapshot().capes.map { it.id }
         return storage.readAllBindings().values
             .filterIsInstance<OfflineCapeBinding.Cape>()
             .map { it.id }
@@ -473,6 +502,7 @@ object AccountCapeStore {
         (snapshotIndexLocked().values + authSnapshotIndexLocked().values).forEach { snapshot ->
             snapshot.capes.forEach { entry -> entries.putIfAbsent(entry.id, entry) }
         }
+        storage.readCustomSnapshot().capes.forEach { entry -> entries.putIfAbsent(entry.id, entry) }
         entriesById = entries
         return entries
     }

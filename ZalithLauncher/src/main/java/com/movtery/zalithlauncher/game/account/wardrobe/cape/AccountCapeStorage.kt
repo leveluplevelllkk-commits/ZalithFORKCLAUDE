@@ -139,6 +139,24 @@ internal class AccountCapeStorage(
         ?.map { it.name.removeSuffix(".json") }
         .orEmpty()
 
+    private fun customFile(): File = File(root, "custom.json")
+
+    /** Capas importadas pelo usuário */
+    fun readCustomSnapshot(): OnlineCapeSnapshot {
+        val file = customFile()
+        if (!file.isFile) return OnlineCapeSnapshot()
+        return try {
+            json.decodeFromString(OnlineCapeSnapshot.serializer(), file.readText())
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Unable to read custom capes", e)
+            OnlineCapeSnapshot()
+        }
+    }
+
+    fun writeCustomSnapshot(snapshot: OnlineCapeSnapshot) {
+        atomicReplaceFile(customFile(), encode(OnlineCapeSnapshot.serializer(), snapshot))
+    }
+
     /** 是否存在披风绑定文件 */
     fun hasBinding(accountUniqueUUID: String): Boolean = bindingFile(accountUniqueUUID).isFile
 
@@ -219,7 +237,7 @@ internal class AccountCapeStorage(
             .flatMap { owner ->
                 (readOnlineSnapshot(owner) ?: readAuthSnapshot(owner))?.capes?.map { it.hash }.orEmpty()
             }
-            .toSet()
+            .toSet() + readCustomSnapshot().capes.map { it.hash }
         texturesRoot.listFiles()
             ?.filter { it.isFile && it.name.endsWith(".png") }
             ?.forEach { file ->

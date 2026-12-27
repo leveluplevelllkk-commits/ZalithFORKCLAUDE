@@ -18,6 +18,23 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.account
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import com.movtery.zalithlauncher.game.account.isLocalAccount
+import com.movtery.zalithlauncher.game.account.wardrobe.cape.AccountCapeStore
+import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.utils.network.downloadFile
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,6 +97,12 @@ fun WardrobeCapeContent(
         state = listState,
         contentPadding = contentPadding,
     ) {
+        if (state.account?.isLocalAccount() == true) {
+            item(key = "custom_cape_actions") {
+                CustomCapeActions()
+            }
+        }
+
         if (capeRows.isNotEmpty()) {
             item(key = "microsoft_capes") {
                 ExpandableCard(
@@ -184,6 +207,88 @@ fun WardrobeCapeContent(
             dismissHdWarning = viewModel::dismissHdWarning,
             confirmHdWarning = viewModel::confirmHdWarning,
             onOpenProjectPage = onOpenProjectPage
+        )
+    }
+}
+
+@Composable
+private fun CustomCapeActions() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showLink by remember { mutableStateOf(false) }
+    var link by remember { mutableStateOf("") }
+
+    fun save(alias: String, load: suspend () -> ByteArray) {
+        scope.launch {
+            val message = try {
+                AccountCapeStore.importCustomCape(load(), alias)
+                "Capa adicionada"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Não deu certo: use um PNG de capa (64x32)"
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            save("Minha capa") {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                }
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(modifier = Modifier.weight(1f), onClick = { picker.launch("image/png") }) {
+            Text(text = "Importar capa")
+        }
+        Button(modifier = Modifier.weight(1f), onClick = { showLink = true }) {
+            Text(text = "Baixar por link")
+        }
+    }
+
+    if (showLink) {
+        AlertDialog(
+            onDismissRequest = { showLink = false },
+            title = { Text(text = "Baixar capa") },
+            text = {
+                OutlinedTextField(
+                    value = link,
+                    onValueChange = { link = it },
+                    singleLine = true,
+                    label = { Text(text = "Link direto do PNG (https)") }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = link.trim().startsWith("https://"),
+                    onClick = {
+                        showLink = false
+                        val url = link.trim()
+                        save("Capa baixada") {
+                            withContext(Dispatchers.IO) {
+                                val temp = File.createTempFile("custom-cape-", ".png", PathManager.DIR_CACHE)
+                                try {
+                                    downloadFile(url = url, outputFile = temp)
+                                    temp.readBytes()
+                                } finally {
+                                    temp.delete()
+                                }
+                            }
+                        }
+                    }
+                ) { Text(text = "Baixar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLink = false }) { Text(text = "Cancelar") }
+            }
         )
     }
 }

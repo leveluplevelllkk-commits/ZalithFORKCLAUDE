@@ -116,6 +116,21 @@ class WardrobeCapeViewModel(
                             )
                         )
                     }
+                    if (account?.isLocalAccount() == true) {
+                        AccountCapeStore.listCustomCapes().forEach { entry ->
+                            add(
+                                WardrobeCapeSlot(
+                                    id = entry.id,
+                                    alias = entry.alias,
+                                    hash = entry.hash,
+                                    textureFile = AccountCapeStore.textureFileOf(entry),
+                                    ownedByCurrent = true,
+                                    inUse = (capeUsage as? AccountCapeUsage.Cape)?.id == entry.id,
+                                    hd = entry.hd
+                                )
+                            )
+                        }
+                    }
                 }
             }.onFailure {
                 Logger.error(TAG, "Failed to list online capes", it)
@@ -149,6 +164,7 @@ class WardrobeCapeViewModel(
             }
         )
         val hasCapes = account?.isMicrosoftAccount() == true ||
+            account?.isLocalAccount() == true ||
             sortedCapeSlots.any { it.id != WARDROBE_EMPTY_CAPE_SLOT_ID } ||
             authSlots.isNotEmpty()
         val allSlots = sortedCapeSlots + authSlots
