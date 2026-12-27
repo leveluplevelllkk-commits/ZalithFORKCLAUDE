@@ -272,6 +272,9 @@ class GameLauncher(
         disableSplash(gameDirPath)
 
         version.getVersionInfo()?.let { versionInfo ->
+            if (versionInfo.minecraftVersion == "1.7.10" && versionInfo.hasLoader(ModLoader.FORGE)) {
+                applyLodDistance(gameDirPath)
+            }
             if (
                 versionInfo.hasLoader(ModLoader.NEOFORGE) &&
                 !versionInfo.minecraftVersion.isLowerVer("26.2") &&
@@ -415,6 +418,21 @@ class GameLauncher(
             } else {
                 Logger.warning(TAG, "Failed to create the configuration directory")
             }
+        }
+    }
+
+    /** Grava a distância do LOD na configuração do Distant Horizons */
+    private fun applyLodDistance(dir: File) {
+        val distance = GameSettings.lodDistance.getValue()
+        if (distance <= 0) return
+        val config = File(dir, "config/DistantHorizons.toml")
+        if (!config.isFile) return
+        runCatching {
+            val key = Regex("(?m)^(\\s*lodChunkRenderDistanceRadius\\s*=\\s*)\\d+")
+            val text = config.readText()
+            config.writeText(key.replace(text) { it.groupValues[1] + maxOf(distance, 32) })
+        }.onFailure {
+            Logger.warning(TAG, "Could not set the LOD distance", it)
         }
     }
 

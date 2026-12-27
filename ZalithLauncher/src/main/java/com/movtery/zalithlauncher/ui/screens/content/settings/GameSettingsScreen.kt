@@ -270,12 +270,23 @@ fun GameSettingsScreen(
 
                     IntSliderSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Bottom,
+                        position = CardPosition.Middle,
                         unit = GameSettings.logBufferFlushInterval,
                         title = stringResource(R.string.settings_game_log_buffer_flush_interval_title),
                         summary = stringResource(R.string.settings_game_log_buffer_flush_interval_summary),
                         valueRange = GameSettings.logBufferFlushInterval.floatRange,
                         suffix = "ms",
+                        fineTuningControl = true
+                    )
+
+                    IntSliderSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Bottom,
+                        unit = GameSettings.lodDistance,
+                        title = "Distância do LOD (Forge 1.7.10)",
+                        summary = "Só com Distant Horizons. Abra o jogo com o mod uma vez antes. 0 = não alterar",
+                        valueRange = GameSettings.lodDistance.floatRange,
+                        suffix = "chunks",
                         fineTuningControl = true
                     )
                 }

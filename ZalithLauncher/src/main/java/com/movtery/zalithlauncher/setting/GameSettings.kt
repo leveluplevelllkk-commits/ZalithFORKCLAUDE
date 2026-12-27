@@ -75,4 +75,7 @@ object GameSettings : SettingsRegistry() {
      * 日志缓冲区刷新时间
      */
     val logBufferFlushInterval = intSetting("logBufferFlushInterval", 200, 100..1000)
+
+    /** Distância do LOD (Distant Horizons, Forge 1.7.10). 0 = não alterar */
+    val lodDistance = intSetting("lodDistance", 0, 0..4096)
 }
